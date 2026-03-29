@@ -4,6 +4,7 @@ const cors = require('cors');
 require('dotenv').config();
 
 const authRoutes = require('./routes/auth');
+const userRoutes = require('./routes/user');
 const movieRoutes = require('./routes/movies');
 const ratingRoutes = require('./routes/ratings');
 const watchlistRoutes = require('./routes/watchlist');
@@ -19,16 +20,12 @@ app.use(express.json());
 
 // API Routes
 app.use('/api/auth', authRoutes); // Authentication routes
+app.use('/api/user', userRoutes); // User profile routes
 app.use('/api/movies', movieRoutes); // Movie routes
 app.use('/api/ratings', ratingRoutes); // Rating routes
 app.use('/api/watchlist', watchlistRoutes); // Watchlist routes
 app.use('/api/reviews', reviewRoutes); // Review routes
 app.use('/api/recommendations', recommendationRoutes); // Recommendation routes
-
-// Sample user route (any logged-in user can access)
-app.get('/api/user/profile', auth, (req, res) => {
-  res.json({ message: 'User profile accessed', user: req.user });
-});
 
 // Sample admin route (admins only)
 app.get('/api/admin/dashboard', auth, requireAdmin, (req, res) => {

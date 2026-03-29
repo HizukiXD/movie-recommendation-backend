@@ -1,0 +1,142 @@
+### ======================
+### Auth Routes
+### ======================
+
+### Register a new user
+POST http://localhost:5000/api/auth/register
+Content-Type: application/json
+
+{
+  "username": "Annoy",
+  "email": "annoy@example.com",
+  "password": "AnnoyDong@123"
+}
+
+###
+
+### Login user
+POST http://localhost:5000/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "annoy@example.com",
+  "password": "AnnoyDong@123"
+}
+
+###
+
+### ======================
+### Movie Routes
+### ======================
+
+### Get all movies
+GET http://localhost:5000/api/movies
+Content-Type: application/json
+
+###
+
+### Get single movie by ID
+GET http://localhost:5000/api/movies/695e6ea28548b6a4c026b329
+Content-Type: application/json
+
+###
+
+### Add a new movie (Admin only)
+POST http://localhost:5000/api/movies
+Content-Type: application/json
+Authorization: Bearer YOUR_ADMIN_JWT_TOKEN
+
+
+{
+  "title": "Inception",
+  "description": "A mind-bending thriller",
+  "genre": "Sci-Fi",
+  "releaseYear": 2010,
+  "rating": 8.8
+}
+
+###
+
+### Update a movie (Admin only)
+PUT http://localhost:5000/api/movies/695e6ea28548b6a4c026b329
+Content-Type: application/json
+Authorization: Bearer YOUR_ADMIN_JWT_TOKEN
+
+{
+  "rating": 9.0
+}
+
+###
+
+### Delete a movie (Admin only)
+DELETE http://localhost:5000/api/movies/695e6ea28548b6a4c026b329
+Content-Type: application/json
+Authorization: Bearer YOUR_ADMIN_JWT_TOKEN
+
+###
+
+### ======================
+### Review Routes
+### ======================
+
+### Add review to a movie
+POST http://localhost:5000/api/reviews
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjY5NWU2OTY1YWFmYTg2ZTUzZWQxNzUzNyIsInJvbGUiOiJ1c2VyIiwiaWF0IjoxNzY3Nzk2MDE0LCJleHAiOjE3Njc3OTk2MTR9.Fe6Zi0nrX5OwWLP9c-O9FqrXAkVuq30CQl0A5r3Yhtg
+
+{
+  "movieId": "695e6ea28548b6a4c026b329",
+  "title": "Great movie",
+  "content": "Amazing movie, highly recommend!",
+  "rating": 9
+}
+
+###
+
+### Get all reviews for a movie
+GET http://localhost:5000/api/reviews/movie/695e6ea28548b6a4c026b329
+Content-Type: application/json
+
+###
+
+### ======================
+### User Routes
+### ======================
+
+### Get user profile
+GET http://localhost:5000/api/user/profile
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjY5NWU2OTY1YWFmYTg2ZTUzZWQxNzUzNyIsInJvbGUiOiJ1c2VyIiwiaWF0IjoxNzY3Nzk2MDE0LCJleHAiOjE3Njc3OTk2MTR9.Fe6Zi0nrX5OwWLP9c-O9FqrXAkVuq30CQl0A5r3Yhtg
+
+###
+
+### Update user profile (username or email)
+PUT http://localhost:5000/api/user/profile
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjY5NWU2OTY1YWFmYTg2ZTUzZWQxNzUzNyIsInJvbGUiOiJ1c2VyIiwiaWF0IjoxNzY3Nzk2MDE0LCJleHAiOjE3Njc3OTk2MTR9.Fe6Zi0nrX5OwWLP9c-O9FqrXAkVuq30CQl0A5r3Yhtg
+
+{
+  "username": "AnnoyUpdated",
+  "email": "annoy.new@example.com"
+}
+
+###
+
+### Change password
+PUT http://localhost:5000/api/user/change-password
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjY5NWU2OTY1YWFmYTg2ZTUzZWQxNzUzNyIsInJvbGUiOiJ1c2VyIiwiaWF0IjoxNzY3Nzk2MDE0LCJleHAiOjE3Njc3OTk2MTR9.Fe6Zi0nrX5OwWLP9c-O9FqrXAkVuq30CQl0A5r3Yhtg
+
+{
+  "currentPassword": "AnnoyDong@123",
+  "newPassword": "NewPassword@123"
+}
+
+###
+
+### Delete user account
+DELETE http://localhost:5000/api/user/account
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjY5NWU2OTY1YWFmYTg2ZTUzZWQxNzUzNyIsInJvbGUiOiJ1c2VyIiwiaWF0IjoxNzY3Nzk2MDE0LCJleHAiOjE3Njc3OTk2MTR9.Fe6Zi0nrX5OwWLP9c-O9FqrXAkVuq30CQl0A5r3Yhtg
+
+###
