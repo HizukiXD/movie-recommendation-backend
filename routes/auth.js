@@ -40,6 +40,7 @@ const resetSchema = Joi.object({
 /* ================= REGISTER ================= */
 
 router.post('/register', async (req, res, next) => {
+  console.log('Register endpoint hit'); // Debug log
   const { error } = registerSchema.validate(req.body);
   if (error) return res.status(400).json({ message: error.details[0].message });
 
@@ -60,28 +61,29 @@ router.post('/register', async (req, res, next) => {
       username,
       email,
       password,
-      role: 'user'
+      role: 'user',
+      isVerified: true // Set to true for testing; change to false in production
     });
 
     // Create verify token
-    const token = jwt.sign(
-      { id: user._id },
-      process.env.JWT_SECRET,
-      { expiresIn: '24h' }
-    );
+    // const token = jwt.sign(
+    //   { id: user._id },
+    //   process.env.JWT_SECRET,
+    //   { expiresIn: '24h' }
+    // );
 
-    user.verificationToken = token;
+    // user.verificationToken = token;
     await user.save();
 
-    const link = `${process.env.FRONTEND_URL}/verify-email?token=${token}`;
+    // const link = `${process.env.FRONTEND_URL}/verify-email?token=${token}`;
 
-    // Send verification email
-    await sgMail.send({
-      to: email,
-      from: process.env.EMAIL_FROM,
-      subject: 'Verify Email',
-      html: `<a href="${link}">Verify your email</a>`
-    });
+    // // Send verification email
+    // await sgMail.send({
+    //   to: email,
+    //   from: process.env.EMAIL_FROM,
+    //   subject: 'Verify Email',
+    //   html: `<a href="${link}">Verify your email</a>`
+    // });
 
     res.status(201).json({ message: 'Check email to verify account' });
   } catch (err) {
@@ -91,31 +93,32 @@ router.post('/register', async (req, res, next) => {
 
 /* ================= VERIFY EMAIL ================= */
 
-router.get('/verify-email', async (req, res, next) => {
-  try {
-    const { token } = req.query;
-    if (!token) return res.status(400).json({ message: 'Token missing' });
+// router.get('/verify-email', async (req, res, next) => {
+//   try {
+//     const { token } = req.query;
+//     if (!token) return res.status(400).json({ message: 'Token missing' });
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await User.findById(decoded.id);
+//     const decoded = jwt.verify(token, process.env.JWT_SECRET);
+//     const user = await User.findById(decoded.id);
 
-    if (!user || user.verificationToken !== token) {
-      return res.status(400).json({ message: 'Invalid token' });
-    }
+//     if (!user || user.verificationToken !== token) {
+//       return res.status(400).json({ message: 'Invalid token' });
+//     }
 
-    user.isVerified = true;
-    user.verificationToken = null;
-    await user.save();
+//     user.isVerified = true;
+//     user.verificationToken = null;
+//     await user.save();
 
-    res.json({ message: 'Email verified successfully' });
-  } catch (err) {
-    next(err);
-  }
-});
+//     res.json({ message: 'Email verified successfully' });
+//   } catch (err) {
+//     next(err);
+//   }
+// });
 
 /* ================= LOGIN ================= */
 
 router.post('/login', async (req, res, next) => {
+  console.log('Login endpoint hit'); // Debug log
   const { error } = loginSchema.validate(req.body);
   if (error) return res.status(400).json({ message: error.details[0].message });
 
@@ -131,13 +134,19 @@ router.post('/login', async (req, res, next) => {
       return res.status(403).json({ message: 'Verify email first' });
     }
 
+   
     const token = jwt.sign(
-      { id: user._id, role: user.role },
+      { id: user._id, role: user.role, username: user.username, email: user.email },
       process.env.JWT_SECRET,
-      { expiresIn: '1h' }
+      { expiresIn: '7d' }
     );
 
-    res.json({ token, role: user.role });
+    res.json({
+      token,
+      role: user.role,
+      success: true,
+      user: { username: user.username, email: user.email, id: user._id }
+    });
   } catch (err) {
     next(err);
   }

@@ -7,7 +7,12 @@ const { auth } = require('../middleware/auth');
 const router = express.Router();
 
 /* ================= GENRE-BASED RECOMMENDATIONS ================= */
-
+/**
+ * Recommends movies based on the user's favorite genres.
+ * - Uses user's highly-rated movies (rating >= 7) to identify preferred genres
+ * - Excludes movies already watched or rated
+ * - If no ratings exist, returns top-rated movies overall
+ */
 router.get('/genre-based', auth, async (req, res, next) => {
   try {
     const userId = req.user.id;
@@ -66,7 +71,14 @@ router.get('/genre-based', auth, async (req, res, next) => {
 });
 
 /* ================= COLLABORATIVE FILTERING RECOMMENDATIONS ================= */
-
+/**
+ * Recommends movies based on similar users (user-user collaborative filtering)
+ * - Finds users with overlapping movie ratings
+ * - Computes similarity score
+ * - Aggregates ratings from top similar users
+ * - Recommends movies the current user hasn't rated
+ * - Falls back to trending movies if no ratings exist
+ */
 router.get('/collaborative', auth, async (req, res, next) => {
   try {
     const userId = req.user.id;
@@ -181,8 +193,15 @@ router.get('/collaborative', auth, async (req, res, next) => {
   }
 });
 
-/* ================= TRENDING RECOMMENDATIONS ================= */
-
+/* ================= COLLABORATIVE FILTERING RECOMMENDATIONS ================= */
+/**
+ * Recommends movies based on similar users (user-user collaborative filtering)
+ * - Finds users with overlapping movie ratings
+ * - Computes similarity score
+ * - Aggregates ratings from top similar users
+ * - Recommends movies the current user hasn't rated
+ * - Falls back to trending movies if no ratings exist
+ */
 router.get('/trending', async (req, res, next) => {
   try {
     const limit = parseInt(req.query.limit) || 10;
@@ -308,8 +327,33 @@ router.get('/similar/:movieId', async (req, res, next) => {
     next(err);
   }
 });
+/* ================= INITIALIZE INTEREST VECTOR ================= */
+/**
+ * Sets the user's initial interests based on genre selection during onboarding.
+ * Basis: Converts selected strings into a numerical vector stored in User model.
+ */
+router.post('/initialize-vector', auth, async (req, res, next) => {
+  try {
+    const { preferences } = req.body; // Array of genres from Flutter: ["Action", "Social"]
+    const userId = req.user.id;
 
-/* ================= PERSONALIZED RECOMMENDATIONS ================= */
+    // Define the global genre order (Must match Flutter and Movie Schema)
+    const genreMap = ["Action", "Comedy", "Drama", "Romance", "Social"];
+    
+    // Create the Vector: [1, 0, 0, 0, 1]
+    const interestVector = genreMap.map(genre => preferences.includes(genre) ? 1 : 0);
+
+    // Save to User Model
+    const User = require('../models/User');
+    await User.findByIdAndUpdate(userId, { interestVector });
+
+    res.json({ success: true, message: "Interest Vector initialized successfully" });
+  } catch (err) {
+    next(err);
+  }
+});
+/* ================= PERSONALIZED RECOMMENDATIONS ================= 
+Hybrid(Algorithm)*/
 
 router.get('/personalized', auth, async (req, res, next) => {
   try {

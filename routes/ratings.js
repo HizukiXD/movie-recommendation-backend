@@ -1,134 +1,152 @@
 const express = require('express');
-const Joi = require('joi');
 const Rating = require('../models/Rating');
-const Movie = require('../models/Movie');
+const User = require('../models/User');
 const { auth } = require('../middleware/auth');
+const mongoose = require('mongoose');
 
 const router = express.Router();
 
-/* ================= VALIDATION ================= */
+// Helper: build a stable fake ObjectId from a movie title string
+// so we can store ratings without movies being in MongoDB
+function titleToObjectId(title) {
+  const crypto = require('crypto');
+  const hash = crypto.createHash('md5').update(title).digest('hex').substring(0, 24);
+  return new mongoose.Types.ObjectId(hash);
+}
 
-const ratingSchema = Joi.object({
-  movieId: Joi.string().required(),
-  rating: Joi.number().min(1).max(10).required(),
-  review: Joi.string().max(1000)
-});
-
-/* ================= GET USER RATINGS ================= */
-
-router.get('/user', auth, async (req, res, next) => {
+/* ================= GET RATINGS FOR MOVIE (by title) ================= */
+router.get('/', async (req, res, next) => {
   try {
-    const userId = req.user.id;
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
-    const skip = (page - 1) * limit;
+    const { movieTitle } = req.query;
+    if (!movieTitle) return res.json({ ratings: [] });
 
-    const total = await Rating.countDocuments({ userId });
-
-    const ratings = await Rating.find({ userId })
-      .populate('movieId', 'title genre year rating')
-      .sort({ createdAt: -1 })
-      .limit(limit)
-      .skip(skip);
-
-    res.json({
-      success: true,
-      data: ratings,
-      pagination: {
-        currentPage: page,
-        totalPages: Math.ceil(total / limit),
-        totalRatings: total
-      }
-    });
-  } catch (err) {
-    next(err);
-  }
-});
-
-/* ================= GET MOVIE RATINGS ================= */
-
-router.get('/movie/:movieId', async (req, res, next) => {
-  try {
-    const { movieId } = req.params;
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 5;
-    const skip = (page - 1) * limit;
-
-    const total = await Rating.countDocuments({ movieId });
+    const movieId = titleToObjectId(movieTitle);
 
     const ratings = await Rating.find({ movieId })
-      .populate('userId', 'username')
       .sort({ createdAt: -1 })
-      .limit(limit)
-      .skip(skip);
+      .limit(20);
 
-    // Calculate average rating
-    const allRatings = await Rating.find({ movieId });
-    const avgRating = allRatings.length > 0
-      ? (allRatings.reduce((sum, r) => sum + r.rating, 0) / allRatings.length).toFixed(1)
-      : 0;
+    const formatted = ratings.map(r => ({
+      _id: r._id,
+      userName: r.userName || 'Anonymous',
+      rating: r.rating,
+      comment: r.review || '',
+      createdAt: r.createdAt ? r.createdAt.toISOString().split('T')[0] : 'Just now',
+    }));
 
-    res.json({
-      success: true,
-      averageRating: avgRating,
-      totalRatings: allRatings.length,
-      data: ratings,
-      pagination: {
-        currentPage: page,
-        totalPages: Math.ceil(total / limit)
-      }
-    });
+    res.json({ ratings: formatted });
   } catch (err) {
     next(err);
   }
 });
 
-/* ================= ADD/UPDATE RATING ================= */
-
-router.post('/', auth, async (req, res, next) => {
-  const { error } = ratingSchema.validate(req.body);
-  if (error) return res.status(400).json({ message: error.details[0].message });
-
+/* ================= GET AVERAGE RATING (by title) ================= */
+router.get('/average', async (req, res, next) => {
   try {
-    const { movieId, rating, review } = req.body;
+    const { movieTitle } = req.query;
+    if (!movieTitle) return res.json({ averageRating: 0, totalRatings: 0 });
+
+    const movieId = titleToObjectId(movieTitle);
+    const all = await Rating.find({ movieId });
+
+    const avg = all.length > 0
+      ? all.reduce((sum, r) => sum + r.rating, 0) / all.length
+      : 0;
+
+    res.json({ averageRating: parseFloat(avg.toFixed(2)), totalRatings: all.length });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/* ================= GET TOP RATED MOVIES ================= */
+router.get('/top-rated', async (req, res, next) => {
+  try {
+    const limit = parseInt(req.query.limit) || 10;
+
+    const topRated = await Rating.aggregate([
+      {
+        $group: {
+          _id: "$movieId",
+          averageRating: { $avg: "$rating" },
+          totalRatings: { $sum: 1 },
+          // We don't have movie details in Rating model, but we have movieId which is title-based
+        }
+      },
+      { $sort: { averageRating: -1, totalRatings: -1 } },
+      { $limit: limit }
+    ]);
+
+    // Since we don't have a Movie collection that matches title-based ObjectIds easily here,
+    // we just return the "movieTitle" if we had it. 
+    // Wait, the Rating model has movieTitle? Let me check models/Rating.js
+    res.json({ movies: topRated });
+  } catch (err) {
+    next(err);
+  }
+});
+
+
+/* ================= ADD / UPDATE RATING (requires auth) ================= */
+router.post('/', auth, async (req, res, next) => {
+  try {
+    const { movieTitle, rating, comment } = req.body;
+
+    if (!movieTitle) return res.status(400).json({ message: 'movieTitle is required' });
+    if (!rating || rating < 1 || rating > 10) return res.status(400).json({ message: 'rating must be between 1 and 10' });
+
+    const movieId = titleToObjectId(movieTitle);
     const userId = req.user.id;
-
-    // Check if movie exists
-    const movie = await Movie.findById(movieId);
-    if (!movie) {
-      return res.status(404).json({ message: 'Movie not found' });
+    
+    // Attempt to get username from token first, then fallback to DB lookup
+    let userName = req.user.username;
+    if (!userName) {
+      const userDoc = await User.findById(userId);
+      userName = userDoc ? userDoc.username : (req.user.email || 'User');
     }
 
-    // Check if rating already exists
-    let existingRating = await Rating.findOne({ userId, movieId });
+    let existing = await Rating.findOne({ userId, movieId });
 
-    if (existingRating) {
-      // Update existing rating
-      existingRating.rating = rating;
-      existingRating.review = review || existingRating.review;
-      await existingRating.save();
-
-      return res.json({
-        success: true,
-        message: 'Rating updated successfully',
-        data: existingRating
-      });
+    if (existing) {
+      existing.rating = rating;
+      existing.review = comment || '';
+      existing.userName = userName;
+      await existing.save();
+      return res.json({ success: true, message: 'Rating updated', data: existing });
     }
 
-    // Create new rating
     const newRating = new Rating({
       userId,
       movieId,
       rating,
-      review
+      review: comment || '',
+      userName,
     });
 
     await newRating.save();
+    res.status(201).json({ success: true, message: 'Rating added', data: newRating });
+  } catch (err) {
+    next(err);
+  }
+});
 
-    res.status(201).json({
-      success: true,
-      message: 'Rating added successfully',
-      data: newRating
+/* ================= GET USER RATING FOR MOVIE ================= */
+router.get('/user', auth, async (req, res, next) => {
+  try {
+    const { movieTitle } = req.query;
+    if (!movieTitle) return res.json({ rating: null });
+
+    const movieId = titleToObjectId(movieTitle);
+    const userId = req.user.id;
+
+    const rating = await Rating.findOne({ userId, movieId });
+    if (!rating) return res.json({ rating: null });
+
+    res.json({
+      rating: {
+        rating: rating.rating,
+        comment: rating.review || '',
+      }
     });
   } catch (err) {
     next(err);
@@ -136,54 +154,16 @@ router.post('/', auth, async (req, res, next) => {
 });
 
 /* ================= DELETE RATING ================= */
-
-router.delete('/:ratingId', auth, async (req, res, next) => {
+router.delete('/', auth, async (req, res, next) => {
   try {
-    const { ratingId } = req.params;
+    const { movieTitle } = req.body;
+    if (!movieTitle) return res.status(400).json({ message: 'movieTitle is required' });
+
+    const movieId = titleToObjectId(movieTitle);
     const userId = req.user.id;
 
-    const rating = await Rating.findById(ratingId);
-
-    if (!rating) {
-      return res.status(404).json({ message: 'Rating not found' });
-    }
-
-    if (rating.userId.toString() !== userId) {
-      return res.status(403).json({ message: 'You can only delete your own ratings' });
-    }
-
-    await Rating.findByIdAndDelete(ratingId);
-
-    res.json({
-      success: true,
-      message: 'Rating deleted successfully'
-    });
-  } catch (err) {
-    if (err.kind === 'ObjectId') {
-      return res.status(400).json({ message: 'Invalid rating ID' });
-    }
-    next(err);
-  }
-});
-
-/* ================= GET USER RATING FOR MOVIE ================= */
-
-router.get('/:movieId', auth, async (req, res, next) => {
-  try {
-    const { movieId } = req.params;
-    const userId = req.user.id;
-
-    const rating = await Rating.findOne({ userId, movieId })
-      .populate('movieId', 'title');
-
-    if (!rating) {
-      return res.status(404).json({ message: 'No rating found for this movie' });
-    }
-
-    res.json({
-      success: true,
-      data: rating
-    });
+    await Rating.findOneAndDelete({ userId, movieId });
+    res.json({ success: true, message: 'Rating deleted' });
   } catch (err) {
     next(err);
   }

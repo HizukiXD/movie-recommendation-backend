@@ -21,6 +21,11 @@ const ratingSchema = new mongoose.Schema(
       required: true
     },
 
+    userName: {
+      type: String,
+      trim: true,
+    },
+
     review: {
       type: String,
       trim: true,
