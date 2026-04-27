@@ -41,6 +41,9 @@ const resetSchema = Joi.object({
 
 router.post('/register', async (req, res, next) => {
   console.log('Register endpoint hit'); // Debug log
+
+console.log("REGISTER BODY:", req.body);
+
   const { error } = registerSchema.validate(req.body);
   if (error) return res.status(400).json({ message: error.details[0].message });
 
@@ -119,6 +122,10 @@ router.post('/register', async (req, res, next) => {
 
 router.post('/login', async (req, res, next) => {
   console.log('Login endpoint hit'); // Debug log
+
+// 👉 ADD THIS LINE HERE
+  console.log("REQ BODY:", req.body);
+
   const { error } = loginSchema.validate(req.body);
   if (error) return res.status(400).json({ message: error.details[0].message });
 

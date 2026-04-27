@@ -38,10 +38,19 @@ app.use((err, req, res, next) => {
   res.status(500).json({ message: err.message || 'Something went wrong' });
 });
 
-// Connect to MongoDB
-mongoose.connect(process.env.MONGO_URI)
+// Connect to MongoDB with optimized connection settings
+mongoose.connect(process.env.MONGO_URI, {
+  maxPoolSize: 10,              // Connection pool size
+  minPoolSize: 2,               // Minimum idle connections
+  serverSelectionTimeoutMS: 5000,  // Timeout for server selection
+  connectTimeoutMS: 10000,       // Connection attempt timeout
+  socketTimeoutMS: 45000,        // Socket timeout for operations
+  maxIdleTimeMS: 60000,          // Close idle connections after 60s
+  retryWrites: true,             // Retry writes on transient errors
+  family: 4                       // Use IPv4
+})
   .then(() => console.log('MongoDB connected'))
-  .catch(err => console.error(err));
+  .catch(err => console.error('MongoDB connection error:', err));
 
 // Start server
 const PORT = process.env.PORT || 5000;
